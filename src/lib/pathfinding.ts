@@ -3,10 +3,24 @@ import type { Simulation } from './simulation.ts'
 
 export type Layout = 'rooms' | 'scatter' | 'maze' | 'trap'
 export type Method = 'dijkstra' | 'astar' | 'greedy'
-export type MapConfig = { size: number; layout: Layout; /** Percent, scatter only. */ walls: number; seed: number }
+export type MapConfig = {
+  size: number
+  layout: Layout
+  /** Rooms only: the smallest room and the width of each door, in squares. */
+  room: number
+  door: number
+  /** Scatter only: percent of squares that are walls. */
+  walls: number
+  /** Maze only: percent of extra openings. */
+  openings: number
+  /** Trap only: how much of the grid the wall spans, as a percent. */
+  span: number
+  seed: number
+}
+export const mapDefaults = { room: 6, door: 2, walls: 28, openings: 6, span: 60 }
 export type GridMap = { size: number; walls: Uint8Array; start: number; goal: number }
 
-export function makeMap({ size, layout, walls: percent, seed }: MapConfig): GridMap {
+export function makeMap({ size, layout, room, door: opening, walls: percent, openings, span, seed }: MapConfig): GridMap {
   const random = createRandom(seed)
   const pick = (from: number, to: number) => from + Math.floor(random() * (to - from + 1))
   const walls = new Uint8Array(size * size)
@@ -17,13 +31,13 @@ export function makeMap({ size, layout, walls: percent, seed }: MapConfig): Grid
   if (layout === 'trap') {
     // A cup that opens toward the start, so heading straight for the goal fails.
     const [left, right] = [Math.round(size * 0.35), Math.round(size * 0.65)]
-    const [top, bottom] = [Math.round(size * 0.2), Math.round(size * 0.8)]
+    const [top, bottom] = [Math.round(size * (0.5 - span / 200)), Math.min(size - 1, Math.round(size * (0.5 + span / 200)))]
     for (let x = left; x <= right; x++) walls[at(x, top)] = walls[at(x, bottom)] = 1
     for (let y = top; y <= bottom; y++) walls[at(right, y)] = 1
   }
 
   if (layout === 'rooms') {
-    const smallest = Math.max(3, Math.round(size / 9))
+    const smallest = Math.max(3, room)
     const solid = (x: number, y: number) => x < 0 || y < 0 || x >= size || y >= size || walls[at(x, y)] === 1
     const split = (x0: number, y0: number, x1: number, y1: number) => {
       const [w, h] = [x1 - x0 + 1, y1 - y0 + 1]
@@ -36,8 +50,9 @@ export function makeMap({ size, layout, walls: percent, seed }: MapConfig): Grid
         if (!meets) continue
         const [from, to] = upright ? [y0, y1] : [x0, x1]
         for (let k = from; k <= to; k++) walls[upright ? at(line, k) : at(k, line)] = 1
-        const door = pick(from, to - 1)
-        for (const k of [door, door + 1]) walls[upright ? at(line, k) : at(k, line)] = 0
+        const wide = Math.min(opening, to - from + 1)
+        const door = pick(from, to - wide + 1)
+        for (let k = door; k < door + wide; k++) walls[upright ? at(line, k) : at(k, line)] = 0
         if (upright) split(x0, y0, line - 1, y1), split(line + 1, y0, x1, y1)
         else split(x0, y0, x1, line - 1), split(x0, line + 1, x1, y1)
         return
@@ -69,7 +84,7 @@ export function makeMap({ size, layout, walls: percent, seed }: MapConfig): Grid
     }
     // A few extra openings, so there is more than one way through.
     for (let y = 0; y < size - 1; y++)
-      for (let x = 0; x < size - 1; x++) if ((x + y) % 2 === 1 && random() < 0.06) walls[at(x, y)] = 0
+      for (let x = 0; x < size - 1; x++) if ((x + y) % 2 === 1 && random() * 100 < openings) walls[at(x, y)] = 0
   }
 
   const inset = Math.round(size * 0.08)

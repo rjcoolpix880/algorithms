@@ -1,4 +1,4 @@
-import { eachOnLine, insideShape, type Shape } from './grid.ts'
+import { eachOnLine, insideShape, scatter, type Shape } from './grid.ts'
 import { createRandom } from './random.ts'
 import type { Simulation } from './simulation.ts'
 
@@ -10,7 +10,9 @@ export type FoldingConfig = {
   growth: number
   /** How strongly the line straightens itself out, 0 to 100. */
   smooth: number
-  start: 'ring' | 'rings' | 'line'
+  /** What it starts with, and how many. */
+  start: 'loops' | 'lines'
+  count: number
   shape: Shape
   seed: number
 }
@@ -31,22 +33,27 @@ export class Folding implements Simulation {
   constructor(config: FoldingConfig) {
     this.config = config
     this.random = createRandom(config.seed)
-    const { size, start, gap } = config
-    const middle = size / 2
+    const { size, start, count, gap, shape } = config
     const jitter = () => (this.random() - 0.5) * 0.4
     const ring = (cx: number, cy: number, r: number) => {
-      const count = Math.max(8, Math.round((2 * Math.PI * r) / this.spacing))
+      const points = Math.max(8, Math.round((2 * Math.PI * r) / this.spacing))
       return {
         closed: true,
-        points: Array.from({ length: count }, (_, i) => ({ x: cx + Math.cos((i / count) * Math.PI * 2) * r + jitter(), y: cy + Math.sin((i / count) * Math.PI * 2) * r + jitter() })),
+        points: Array.from({ length: points }, (_, i) => ({ x: cx + Math.cos((i / points) * Math.PI * 2) * r + jitter(), y: cy + Math.sin((i / points) * Math.PI * 2) * r + jitter() })),
       }
     }
-    const r = Math.max(gap * 1.2, size * 0.08)
-    if (start === 'ring') this.lines = [ring(middle, middle, r)]
-    else if (start === 'rings') this.lines = [0, 1, 2].map((n) => ring(middle + Math.cos((n * Math.PI * 2) / 3 - 1.57) * size * 0.2, middle + Math.sin((n * Math.PI * 2) / 3 - 1.57) * size * 0.2, r))
-    else {
-      const count = Math.round((size * 0.5) / this.spacing)
-      this.lines = [{ closed: false, points: Array.from({ length: count }, (_, i) => ({ x: size * 0.25 + (i / (count - 1)) * size * 0.5, y: middle + jitter() })) }]
+    if (start === 'loops') {
+      // Many loops start out smaller, so they don't overlap.
+      const r = Math.min(Math.max(gap * 1.2, size * 0.08), (size * 0.25) / Math.sqrt(count))
+      const places = count === 1 ? [[0.5, 0.5]] : scatter(count, shape, this.random, r / size)
+      this.lines = places.map(([x, y]) => ring(x * size, y * size, r))
+    } else {
+      const points = Math.round((size * 0.5) / this.spacing)
+      this.lines = Array.from({ length: count }, (_, n) => ({
+        closed: false,
+        points: Array.from({ length: points }, (_, i) => ({ x: size * 0.25 + (i / (points - 1)) * size * 0.5, y: (size * (n + 1)) / (count + 1) + jitter() }))
+          .filter((p) => insideShape(shape, p.x / size, p.y / size)),
+      })).filter((line) => line.points.length > 3)
     }
   }
   /** Distance between neighboring points. */

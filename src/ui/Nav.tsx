@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { groups } from '../algorithms/index.ts'
+import { AlgorithmIcon } from './AlgorithmIcon.tsx'
 import { Icon } from './Icon.tsx'
 
 function Menu({ name, algorithms, current }: (typeof groups)[number] & { current: string }) {
@@ -28,7 +29,7 @@ function Menu({ name, algorithms, current }: (typeof groups)[number] & { current
       </button>
       <div ref={list} id={id} popover="auto" className="menu" onToggle={(e) => { setOpen(e.newState === 'open'); if (e.newState === 'open') place() }}>
         {algorithms.map(({ info: { slug, name } }) => (
-          <a key={slug} href={`#/${slug}`} aria-current={slug === current ? 'page' : undefined} onClick={() => list.current?.hidePopover()}>{name}</a>
+          <a key={slug} href={`#/${slug}`} aria-current={slug === current ? 'page' : undefined} onClick={() => list.current?.hidePopover()}><AlgorithmIcon slug={slug} />{name}</a>
         ))}
       </div>
     </>

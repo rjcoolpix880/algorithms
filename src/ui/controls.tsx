@@ -1,5 +1,26 @@
-import { useId, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon.tsx'
+import { PRESET_PICKED } from './usePreset.ts'
+
+/** Remembers a control's value from just before a preset was picked, until any control is used. */
+export function useBeforePreset<T>(value: T) {
+  const latest = useRef(value)
+  const [before, setBefore] = useState<{ value: T } | null>(null)
+  useEffect(() => { latest.current = value })
+  useEffect(() => {
+    const remember = () => setBefore({ value: latest.current })
+    const forget = () => setBefore(null)
+    document.addEventListener(PRESET_PICKED, remember)
+    document.addEventListener('input', forget, true)
+    return () => {
+      document.removeEventListener(PRESET_PICKED, remember)
+      document.removeEventListener('input', forget, true)
+    }
+  }, [])
+  return before && JSON.stringify(before.value) !== JSON.stringify(value) ? before : null
+}
+/** The old value, crossed out on the accent color. */
+const Was = ({ children }: { children: ReactNode }) => <s className="was" title="Before you picked this preset">{children}</s>
 
 type SliderProps = {
   label: string
@@ -11,22 +32,28 @@ type SliderProps = {
   icon?: IconName
   hint?: string
   format?: (value: number) => string
+  /** Has no effect with the other settings as they are. */
+  off?: boolean
 }
 
-export function Slider({ label, value, onChange, min, max, step = 1, icon, hint, format = String }: SliderProps) {
+export function Slider({ label, value, onChange, min, max, step = 1, icon, hint, format = String, off }: SliderProps) {
   const id = useId()
-  const fill = { '--fill': `${((value - min) / (max - min)) * 100}%` } as CSSProperties
+  const from = useBeforePreset(value)
+  const along = (v: number) => ((v - min) / (max - min)) * 100
+  const [now, before] = [along(value), along((from ?? { value }).value)]
+  // Black up to the value. A preset also leaves a salmon stretch between the old value and the new one.
+  const fill = { '--fill': `${Math.min(now, before)}%`, '--moved': `${Math.max(now, before)}%` } as CSSProperties
   return (
-    <div className="field">
+    <div className={off ? 'field off' : 'field'}>
       <div className="field-row">
         <label htmlFor={id}>
           {icon && <Icon name={icon} />}
           {label}
         </label>
-        <output htmlFor={id}>{format(value)}</output>
+        <output htmlFor={id}>{from && <Was>{format(from.value)}</Was>}<span className={from ? 'changed' : undefined}>{format(value)}</span></output>
       </div>
       <input
-        id={id} type="range" className="slider" style={fill} min={min} max={max} step={step} value={value}
+        id={id} type="range" className="slider" style={fill} min={min} max={max} step={step} value={value} disabled={off}
         aria-valuetext={format(value)} aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(e) => onChange(Number(e.target.value))}
       />
@@ -37,13 +64,18 @@ export function Slider({ label, value, onChange, min, max, step = 1, icon, hint,
 
 type Option<T extends string> = { value: T; label: string }
 
-export function Select<T extends string>({ label, value, options, onChange }: {
-  label: string; value: T; options: Option<T>[]; onChange: (value: T) => void
+export function Select<T extends string>({ label, value, options, onChange, note }: {
+  /** Shown on the right after a preset changes this. Without one, the old value is shown. */
+  note?: string; label: string; value: T; options: Option<T>[]; onChange: (value: T) => void
 }) {
   const id = useId()
+  const from = useBeforePreset(value)
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <div className="field-row">
+        <label htmlFor={id}>{label}{from && !note && <Was>{options.find((o) => o.value === from.value)?.label}</Was>}</label>
+        {from && note && <span className="hint changed">{note}</span>}
+      </div>
       <div className="select">
         <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -58,9 +90,10 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   label: string; value: T; options: Option<T>[]; onChange: (value: T) => void
 }) {
   const name = useId()
+  const from = useBeforePreset(value)
   return (
     <fieldset className="field">
-      <legend>{label}</legend>
+      <legend>{label}{from && <Was>{options.find((o) => o.value === from.value)?.label}</Was>}</legend>
       <div className="segmented">
         {options.map((o) => (
           <label key={o.value}>
@@ -75,9 +108,10 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 
 /** Pick any of the numbers 0 to 8. */
 export function CountPicker({ label, value, onChange }: { label: string; value: number[]; onChange: (value: number[]) => void }) {
+  const from = useBeforePreset(value)
   return (
     <fieldset className="field">
-      <legend>{label}</legend>
+      <legend>{label}{from && <Was>{from.value.join(' ') || 'none'}</Was>}</legend>
       <div className="segmented">
         {Array.from({ length: 9 }, (_, n) => (
           <label key={n}>

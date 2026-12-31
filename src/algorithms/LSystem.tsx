@@ -1,9 +1,9 @@
 import { useCallback, useId, useState } from 'react'
 import { eachOnLine } from '../lib/grid.ts'
-import { LSystem, type LSystemConfig, type Rule } from '../lib/lSystem.ts'
+import { LSystem, type LSystemConfig } from '../lib/lSystem.ts'
 import { randomSeed } from '../lib/random.ts'
 import { AlgorithmPage, type AlgorithmInfo } from '../ui/AlgorithmPage.tsx'
-import { GridSizeSlider, SeedField, Select, Slider, Stat } from '../ui/controls.tsx'
+import { GridSizeSlider, SeedField, Select, Slider, Stat, useBeforePreset } from '../ui/controls.tsx'
 import { fillSquare, PixelCanvas, type Painter } from '../ui/PixelCanvas.tsx'
 import { PlaybackBar, useSimulation } from '../ui/playback.tsx'
 import { usePreset, type Preset } from '../ui/usePreset.ts'
@@ -41,14 +41,15 @@ const presets: Preset<LSystemConfig>[] = [
 const speedFrom = (slider: number) => Math.round(5 * 10 ** (slider / 30))
 const count = (n: number) => n.toLocaleString('en-US')
 
-function RuleField({ rule, onChange }: { rule: Rule; onChange: (becomes: string) => void }) {
+function RuleField({ label, name, value, onChange }: { label: string; name: string; value: string; onChange: (value: string) => void }) {
   const id = useId()
+  const before = useBeforePreset(value)
   return (
     <div className="rule">
-      <label htmlFor={id}>{rule.symbol} →</label>
+      <label htmlFor={id}>{label}</label>
       <input
-        id={id} className="input" value={rule.becomes} spellCheck={false} autoCapitalize="characters" maxLength={60}
-        aria-label={`${rule.symbol} becomes`}
+        id={id} className={before ? 'input changed' : 'input'} title={before ? `Was ${before.value}` : undefined} value={value} spellCheck={false} autoCapitalize="characters" maxLength={60}
+        aria-label={name}
         onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z+\-[\]]/g, ''))}
       />
     </div>
@@ -97,9 +98,10 @@ export function LSystemPage() {
           <div className="group">
             <Select {...presetField} />
             <fieldset className="field">
-              <legend>Rules, starting from {settings.start}</legend>
+              <legend>Rules</legend>
+              <RuleField label="Start" name="Starting text" value={settings.start} onChange={(start) => change({ start })} />
               {settings.rules.map((rule, n) => (
-                <RuleField key={rule.symbol} rule={rule} onChange={(becomes) => change({ rules: settings.rules.map((r, i) => (i === n ? { ...r, becomes } : r)) })} />
+                <RuleField key={rule.symbol} label={`${rule.symbol} →`} name={`${rule.symbol} becomes`} value={rule.becomes} onChange={(becomes) => change({ rules: settings.rules.map((r, i) => (i === n ? { ...r, becomes } : r)) })} />
               ))}
             </fieldset>
             <Slider label="Rounds" min={0} max={12} value={settings.rounds} onChange={(rounds) => change({ rounds })} />

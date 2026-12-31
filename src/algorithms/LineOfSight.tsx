@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { goodSpot, Sight, SightMap, type SightConfig } from '../lib/lineOfSight.ts'
-import { makeMap, type Layout, type MapConfig } from '../lib/pathfinding.ts'
+import { makeMap, mapDefaults, type Layout, type MapConfig } from '../lib/pathfinding.ts'
 import { randomSeed } from '../lib/random.ts'
 import { AlgorithmPage, type AlgorithmInfo } from '../ui/AlgorithmPage.tsx'
 import { GridSizeSlider, SeedField, Segmented, Select, Slider, Stat } from '../ui/controls.tsx'
@@ -16,7 +16,7 @@ export const info: AlgorithmInfo = {
     { title: 'Stand somewhere', text: 'The salmon square is the viewer. Nothing has been seen yet, so everything is gray.' },
     { title: 'Send out a line', text: 'Follow a straight line away from the viewer, one square at a time. Every open square it crosses is visible.' },
     { title: 'Stop at a wall', text: 'The line ends at the first wall it meets. Anything behind that wall stays gray.' },
-    { title: 'Sweep around', text: 'Turn slightly and send another line. After a full turn, the white area is everything in view.' },
+    { title: 'Sweep around', text: 'Turn slightly and send another line. The Lines setting is how many fit in a full turn. After that, the white area is everything in view.' },
   ],
   tryThis: [
     { title: 'Drag through a doorway', text: 'Watch the view open up and close down as the viewer crosses from one room to the next.' },
@@ -28,13 +28,15 @@ export const info: AlgorithmInfo = {
 }
 
 const presets: Preset<MapConfig>[] = [
-  { value: 'rooms', label: 'Rooms', settings: { layout: 'rooms' } },
-  { value: 'columns', label: 'Scattered blocks', settings: { layout: 'scatter' } },
-  { value: 'trap', label: 'One big wall', settings: { layout: 'trap' } },
+  { value: 'rooms', label: 'Rooms', settings: { layout: 'rooms', room: 6, door: 2 } },
+  { value: 'open', label: 'Big rooms, wide doors', settings: { layout: 'rooms', room: 10, door: 5 } },
+  { value: 'columns', label: 'Scattered blocks', settings: { layout: 'scatter', walls: 6 } },
+  { value: 'trap', label: 'One big wall', settings: { layout: 'trap', span: 60 } },
 ]
+const layouts: { value: Layout; label: string }[] = [{ value: 'rooms', label: 'Rooms' }, { value: 'scatter', label: 'Scattered' }, { value: 'trap', label: 'One wall' }]
 
 export function LineOfSightPage() {
-  const { settings, change, presetField } = usePreset<MapConfig>({ size: 50, layout: 'rooms' as Layout, walls: 6, seed: 1 }, presets)
+  const { settings, change, presetField } = usePreset<MapConfig>({ size: 50, layout: 'rooms' as Layout, ...mapDefaults, walls: 6, seed: 1 }, presets)
   const [mode, setMode] = useState<'one' | 'all'>('one')
   const [sight, setSight] = useState<SightConfig>({ rays: 360, view: 360, facing: 0, reach: 100 })
   const [speed, setSpeed] = useState(60)
@@ -117,11 +119,19 @@ export function LineOfSightPage() {
           </div>
           <div className="group">
             <Select {...presetField} />
+            <Segmented label="Map" value={settings.layout} onChange={(layout) => change({ layout })} options={layouts} />
+            {settings.layout === 'rooms' && (
+              <div className="pair">
+                <Slider label="Smallest room" min={3} max={15} value={settings.room} onChange={(room) => change({ room })} />
+                <Slider label="Door width" min={1} max={8} value={settings.door} onChange={(door) => change({ door })} />
+              </div>
+            )}
+            {settings.layout === 'trap' && <Slider label="Wall size" min={10} max={90} step={5} value={settings.span} onChange={(span) => change({ span })} format={(v) => `${v}%`} />}
             {settings.layout === 'scatter' && <Slider label="Blocks" min={0} max={30} value={settings.walls} onChange={(walls) => change({ walls })} format={(v) => `${v}%`} />}
             <Slider label="How far" min={5} max={150} step={5} value={sight.reach} onChange={(reach) => look({ reach })} format={(v) => `${v} squares`} />
             {mode === 'one' && (
               <>
-                <Slider label="Lines" min={8} max={720} step={8} value={sight.rays} onChange={(rays) => look({ rays })} hint="How many lines make up a full turn." />
+                <Slider label="Lines" min={8} max={720} step={8} value={sight.rays} onChange={(rays) => look({ rays })} />
                 <div className="pair">
                   <Slider label="View" min={20} max={360} step={10} value={sight.view} onChange={(view) => look({ view })} format={degrees} />
                   <Slider label="Facing" min={0} max={350} step={10} value={sight.facing} onChange={(facing) => look({ facing })} format={degrees} />

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { AlgorithmIcon } from './AlgorithmIcon.tsx'
 import { Icon } from './Icon.tsx'
 
 export type ReadingLink = { title: string; source: string; url: string }
@@ -33,7 +34,7 @@ export function AlgorithmPage({ info, stage, transport, controls }: Props) {
         </section>
         <aside className="panel" aria-label="Settings">
           <header>
-            <h1>{info.name}</h1>
+            <h1><AlgorithmIcon slug={info.slug} size={27} />{info.name}</h1>
             <p>{info.summary}</p>
           </header>
           {controls}

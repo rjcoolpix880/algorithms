@@ -1,9 +1,12 @@
+import { scatter } from './grid.ts'
 import { createRandom } from './random.ts'
 import type { Simulation } from './simulation.ts'
 
 export type CrystalConfig = {
   size: number
-  from: 'center' | 'bottom' | 'edges'
+  from: 'center' | 'bottom' | 'edges' | 'scattered'
+  /** How many squares it grows from. Scattered only. */
+  seeds: number
   /** Chance of sticking on contact, as a percent. */
   sticky: number
   /** How strongly drifters are pulled toward the start, as a percent. */
@@ -21,6 +24,7 @@ export class Crystal implements Simulation {
   count = 0
   /** Every square the last drifter passed through, ending where it stuck. */
   path: number[] = []
+  private seeds: number[][] = []
   private random: () => number
   private full = false
   /** How far the crystal has grown from its start. */
@@ -36,7 +40,9 @@ export class Crystal implements Simulation {
       if (from === 'bottom') this.solid[(size - 1) * size + i] = 1
       if (from === 'edges') for (const at of [i, (size - 1) * size + i, i * size, i * size + size - 1]) this.solid[at] = 1
     }
-    if (from === 'center') this.solid[middle * size + middle] = 1
+    if (from === 'center') this.seeds = [[middle, middle]]
+    if (from === 'scattered') this.seeds = scatter(config.seeds, 'square', this.random).map((p) => p.map((v) => Math.floor(v * size)))
+    for (const [x, y] of this.seeds) this.solid[y * size + x] = 1
   }
   get finished() {
     return this.full || this.count >= this.config.pieces
@@ -52,7 +58,7 @@ export class Crystal implements Simulation {
     const { size, from } = this.config
     const middle = Math.floor(size / 2)
     if (from === 'bottom') return [Math.floor(this.random() * size), Math.max(0, size - 1 - this.reach - 6)]
-    if (from === 'edges') {
+    if (from === 'edges' || from === 'scattered') {
       // Anywhere with open space around it. When there's none left, the grid is full.
       for (let attempt = 0; attempt < 400; attempt++) {
         const [x, y] = [Math.floor(this.random() * size), Math.floor(this.random() * size)]
@@ -85,8 +91,11 @@ export class Crystal implements Simulation {
       if (this.random() * 100 < pull) {
         if (from === 'bottom') [dx, dy] = [0, 1]
         else {
-          const sign = from === 'center' ? 1 : -1
-          const [ox, oy] = [middle - x, middle - y]
+          // Toward the closest seed, or away from the middle when growing from the edges.
+          const sign = from === 'edges' ? -1 : 1
+          const away = ([sx, sy]: number[]) => Math.hypot(sx - x, sy - y)
+          const [tx, ty] = from === 'edges' ? [middle, middle] : this.seeds.reduce((a, b) => (away(b) < away(a) ? b : a))
+          const [ox, oy] = [tx - x, ty - y]
           const sideways = this.random() * (Math.abs(ox) + Math.abs(oy)) < Math.abs(ox)
           ;[dx, dy] = sideways ? [Math.sign(ox) * sign, 0] : [0, Math.sign(oy) * sign]
         }
@@ -100,6 +109,6 @@ export class Crystal implements Simulation {
     this.solid[y * size + x] = 1
     this.count++
     this.reach = Math.max(this.reach, this.away(x, y))
-    if (from !== 'edges' && this.reach >= (from === 'center' ? middle : size) - 2) this.full = true
+    if ((from === 'center' || from === 'bottom') && this.reach >= (from === 'center' ? middle : size) - 2) this.full = true
   }
 }

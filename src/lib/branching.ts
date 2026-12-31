@@ -1,4 +1,4 @@
-import { insideShape, type Shape } from './grid.ts'
+import { insideShape, scatter, type Shape } from './grid.ts'
 import { createRandom } from './random.ts'
 import type { Simulation } from './simulation.ts'
 
@@ -9,7 +9,9 @@ export type BranchingConfig = {
   reach: number
   /** Food this close to a branch gets used up, in squares. */
   eat: number
-  from: 'bottom' | 'center' | 'corners'
+  /** How many places it starts from, and where they are. */
+  starts: number
+  from: 'bottom' | 'center' | 'edges' | 'scattered'
   /** Food is only scattered inside this shape. */
   shape: Shape
   seed: number
@@ -35,12 +37,21 @@ export class Branching implements Simulation {
       const [x, y] = [random() * size, random() * size]
       if (insideShape(config.shape, x / size, y / size)) this.food.push({ x, y, joint: 0, distance: Infinity })
     }
-    const starts = {
-      bottom: [[size / 2, size - 0.5]],
-      center: [[size / 2, size / 2]],
-      corners: [[0.5, 0.5], [size - 0.5, 0.5], [0.5, size - 0.5], [size - 0.5, size - 0.5]],
-    }[config.from]
-    for (const [x, y] of starts) this.add(x, y, -1)
+    const { starts, from } = config
+    const each = <T>(place: (along: number) => T) => Array.from({ length: starts }, (_, i) => place(i / starts))
+    const places = {
+      bottom: () => each((along) => [along + 0.5 / starts, 1]),
+      // One start sits in the middle. More of them form a ring around it.
+      center: () => each((along) => (starts === 1 ? [0.5, 0.5] : [0.5 + Math.sin(along * Math.PI * 2) * 0.22, 0.5 - Math.cos(along * Math.PI * 2) * 0.22])),
+      // Evenly spaced all the way around, beginning at a corner.
+      edges: () => each((along) => {
+        const [side, t] = [Math.floor(along * 4), (along * 4) % 1]
+        return [[t, 0], [1, t], [1 - t, 1], [0, 1 - t]][side]
+      }),
+      scattered: () => scatter(starts, config.shape, random),
+    }[from]()
+    const inside = (v: number) => Math.min(size - 0.5, Math.max(0.5, v * size))
+    for (const [x, y] of places) this.add(inside(x), inside(y), -1)
     this.notice(0)
   }
 

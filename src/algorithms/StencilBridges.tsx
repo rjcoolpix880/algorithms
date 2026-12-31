@@ -28,12 +28,12 @@ export const info: AlgorithmInfo = {
 }
 
 type Source = 'letters' | 'rings' | 'islands'
-type Config = StencilConfig & { source: Source; text: string; seed: number }
+type Config = StencilConfig & { source: Source; text: string; rings: number; spacing: number; amount: number; seed: number }
 const presets: Preset<Config>[] = [
-  { value: 'letters', label: 'Letters', settings: { source: 'letters', width: 2, least: 1, limit: 60 } },
-  { value: 'rings', label: 'Rings', settings: { source: 'rings', width: 3, least: 2, limit: 150 } },
-  { value: 'islands', label: 'Islands', settings: { source: 'islands', width: 2, least: 1, limit: 60 } },
-  { value: 'dangling', label: 'Hanging by a thread', settings: { source: 'rings', width: 1, least: 1, limit: 3000 } },
+  { value: 'letters', label: 'Letters', settings: { source: 'letters', text: 'A8', width: 2, least: 1, limit: 60 } },
+  { value: 'rings', label: 'Rings', settings: { source: 'rings', rings: 3, width: 3, least: 2, limit: 150 } },
+  { value: 'islands', label: 'Islands', settings: { source: 'islands', spacing: 11, amount: 62, width: 2, least: 1, limit: 60 } },
+  { value: 'dangling', label: 'Hanging by a thread', settings: { source: 'rings', rings: 3, width: 1, least: 1, limit: 3000 } },
 ]
 const FONT = '"Geist Variable", sans-serif'
 
@@ -53,21 +53,21 @@ function lettersMask(text: string, size: number) {
   const { data } = ctx.getImageData(0, 0, size, size)
   return Uint8Array.from({ length: size * size }, (_, i) => (data[i * 4 + 3] > 127 ? 1 : 0))
 }
-function makeDesign({ source, text, size, seed }: Config) {
+function makeDesign({ source, text, rings, spacing, amount, size, seed }: Config) {
   if (source === 'letters') return lettersMask(text, size)
   if (source === 'islands') {
-    const field = new PerlinNoise({ size, spacing: Math.round(size / 7), layers: 1, roughness: 50, seed }).field()
-    return Uint8Array.from(field, (v) => (v > 0.38 ? 1 : 0))
+    const field = new PerlinNoise({ size, spacing, layers: 1, roughness: 50, seed }).field()
+    return Uint8Array.from(field, (v) => (v > 1 - amount / 100 ? 1 : 0))
   }
   const middle = (size - 1) / 2
   return Uint8Array.from({ length: size * size }, (_, i) => {
-    const ring = Math.floor((Math.hypot((i % size) - middle, Math.floor(i / size) - middle) / size) * 13.6 + 0.5)
-    return ring % 2 && ring < 7 ? 1 : 0
+    const ring = Math.floor((Math.hypot((i % size) - middle, Math.floor(i / size) - middle) / size) * (rings * 4 + 1.6) + 0.5)
+    return ring % 2 && ring <= rings * 2 ? 1 : 0
   })
 }
 
 export function StencilBridgesPage() {
-  const { settings, change, presetField } = usePreset<Config>({ size: 75, source: 'letters', text: 'A8', width: 2, least: 1, limit: 60, crumbs: 6, seed: 1 }, presets)
+  const { settings, change, presetField } = usePreset<Config>({ size: 75, source: 'letters', text: 'A8', rings: 3, spacing: 11, amount: 62, width: 2, least: 1, limit: 60, crumbs: 6, seed: 1 }, presets)
   const { source, text, size, seed } = settings
   const [speed, setSpeed] = useState(2)
   const [fontReady, setFontReady] = useState(false)
@@ -77,7 +77,7 @@ export function StencilBridgesPage() {
     return () => { current = false }
   }, [])
 
-  const base = useMemo(() => makeDesign(settings), [source, text, size, seed, fontReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  const base = useMemo(() => makeDesign(settings), [source, text, settings.rings, settings.spacing, settings.amount, size, seed, fontReady]) // eslint-disable-line react-hooks/exhaustive-deps
   // Squares changed by hand. They belong to one design, so a new design drops them.
   const [edits, setEdits] = useState({ base, squares: new Map<number, number>(), value: 1 })
   const drawn = edits.base === base ? edits.squares : null
@@ -138,12 +138,21 @@ export function StencilBridgesPage() {
                 <input id="stencil-text" className="input" value={text} maxLength={5} spellCheck={false} onChange={(e) => change({ text: e.target.value })} />
               </div>
             )}
+            {source === 'rings' && <Slider label="Rings" min={1} max={8} value={settings.rings} onChange={(rings) => change({ rings })} />}
+            {source === 'islands' && (
+              <div className="pair">
+                <Slider label="Spacing" min={4} max={30} value={settings.spacing} onChange={(spacing) => change({ spacing })} />
+                <Slider label="Cut away" min={20} max={80} value={settings.amount} onChange={(amount) => change({ amount })} format={(v) => `${v}%`} />
+              </div>
+            )}
             {source === 'islands' && <SeedField value={seed} onChange={(seed) => change({ seed })} onRandom={shuffle} />}
             {drawn && <Button onClick={() => setEdits({ base, squares: new Map(), value: 1 })}>Clear my drawing</Button>}
           </div>
           <div className="group">
-            <Slider label="Bridge width" min={1} max={8} value={settings.width} onChange={(width) => change({ width })} format={(v) => (v === 1 ? '1 square' : `${v} squares`)} />
-            <Slider label="Bridges per piece" min={1} max={6} value={settings.least} onChange={(least) => change({ least })} format={(v) => `at least ${v}`} />
+            <div className="pair">
+              <Slider label="Bridge width" min={1} max={8} value={settings.width} onChange={(width) => change({ width })} />
+              <Slider label="Bridges each" min={1} max={6} value={settings.least} onChange={(least) => change({ least })} format={(v) => `${v}+`} />
+            </div>
             <Slider label="Weight limit" min={10} max={3000} step={10} value={settings.limit} onChange={(limit) => change({ limit })} format={(v) => v.toLocaleString('en-US')} hint="Most squares that can hang from each square of bridge width." />
             <Slider label="Ignore crumbs" min={0} max={60} value={settings.crumbs} onChange={(crumbs) => change({ crumbs })} format={(v) => (v ? `under ${v} squares` : 'keep all')} />
           </div>

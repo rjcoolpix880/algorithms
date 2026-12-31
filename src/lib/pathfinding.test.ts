@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeMap, solve, type Layout } from './pathfinding.ts'
+import { makeMap, mapDefaults, solve, type Layout } from './pathfinding.ts'
 
 test('pathfinding: A* is as short as Dijkstra and searches no more', () => {
   let routes = 0
@@ -8,7 +8,7 @@ test('pathfinding: A* is as short as Dijkstra and searches no more', () => {
     for (const size of [20, 50, 75])
       for (let seed = 1; seed <= 8; seed++)
         for (const diagonal of [false, true]) {
-          const map = makeMap({ size, layout, walls: 25, seed })
+          const map = makeMap({ ...mapDefaults, size, layout, walls: 25, seed })
           const [d, a, g] = (['dijkstra', 'astar', 'greedy'] as const).map((m) => solve(map, m, diagonal))
           assert.equal(a.found, d.found)
           assert.equal(g.found, d.found)
@@ -25,4 +25,13 @@ test('pathfinding: A* is as short as Dijkstra and searches no more', () => {
             console.log(layout, [d, a, g].map((s) => `${s.searched}/${s.length}`).join('  '))
         }
   assert.ok(routes > 150)
+})
+
+test('maps: every room, door and opening setting leaves a way through', () => {
+  for (const size of [20, 50, 100])
+    for (let seed = 1; seed <= 4; seed++) {
+      for (const room of [3, 8, 15]) for (const door of [1, 4, 8]) assert.ok(solve(makeMap({ ...mapDefaults, size, layout: 'rooms', room, door, seed }), 'astar', false).found)
+      for (const openings of [0, 40]) assert.ok(solve(makeMap({ ...mapDefaults, size, layout: 'maze', openings, seed }), 'astar', false).found)
+      for (const span of [10, 90]) assert.ok(solve(makeMap({ ...mapDefaults, size, layout: 'trap', span, seed }), 'astar', false).found)
+    }
 })

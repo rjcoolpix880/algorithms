@@ -89,7 +89,7 @@ export function PerlinNoisePage() {
             <Select {...presetField} />
             <Slider label="Arrow spacing" min={2} max={50} value={settings.spacing} onChange={(spacing) => change({ spacing })} format={(v) => `${v} squares`} hint={settings.spacing < 5 ? 'Arrows are hidden when they get this close.' : 'Wider spacing makes bigger, smoother shapes.'} />
             <Slider label="Layers" min={1} max={6} value={settings.layers} onChange={(layers) => change({ layers })} />
-            {settings.layers > 1 && <Slider label="Roughness" min={10} max={90} value={settings.roughness} onChange={(roughness) => change({ roughness })} format={(v) => `${v}%`} hint="How strong each finer layer is next to the one before. Arrows show the first layer only." />}
+            <Slider label="Roughness" min={10} max={90} value={settings.roughness} onChange={(roughness) => change({ roughness })} format={(v) => `${v}%`} hint="How strong each finer layer is next to the one before. Arrows show the first layer only." off={settings.layers === 1} />
           </div>
           <div className="group">
             <SeedField value={settings.seed} onChange={(seed) => change({ seed })} onRandom={shuffle} />

@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { makeMap, PathSearch, solve, type GridMap, type Layout, type MapConfig, type Method } from '../lib/pathfinding.ts'
+import { makeMap, mapDefaults, PathSearch, solve, type GridMap, type Layout, type MapConfig, type Method } from '../lib/pathfinding.ts'
 import { randomSeed } from '../lib/random.ts'
 import { AlgorithmPage, type AlgorithmInfo } from '../ui/AlgorithmPage.tsx'
 import { GridSizeSlider, SeedField, Segmented, Select, Slider, Toggle } from '../ui/controls.tsx'
@@ -30,10 +30,15 @@ export const info: AlgorithmInfo = {
 }
 
 const presets: Preset<MapConfig>[] = [
-  { value: 'rooms', label: 'Rooms', settings: { layout: 'rooms' } },
-  { value: 'scatter', label: 'Scattered walls', settings: { layout: 'scatter' } },
-  { value: 'maze', label: 'Maze', settings: { layout: 'maze' } },
-  { value: 'trap', label: 'Trap', settings: { layout: 'trap' } },
+  { value: 'rooms', label: 'Rooms', settings: { layout: 'rooms', room: 6, door: 2 } },
+  { value: 'halls', label: 'Big rooms, small doors', settings: { layout: 'rooms', room: 11, door: 1 } },
+  { value: 'scatter', label: 'Scattered walls', settings: { layout: 'scatter', walls: 28 } },
+  { value: 'maze', label: 'Maze', settings: { layout: 'maze', openings: 6 } },
+  { value: 'strict', label: 'Maze with one way through', settings: { layout: 'maze', openings: 0 } },
+  { value: 'trap', label: 'Trap', settings: { layout: 'trap', span: 60 } },
+]
+const layouts: { value: Layout; label: string }[] = [
+  { value: 'rooms', label: 'Rooms' }, { value: 'scatter', label: 'Scattered' }, { value: 'maze', label: 'Maze' }, { value: 'trap', label: 'Trap' },
 ]
 const methods: { value: Method; label: string; hint: string }[] = [
   { value: 'astar', label: 'A*', hint: 'Adds distance walked and distance left. Shortest route, less searching.' },
@@ -43,7 +48,7 @@ const methods: { value: Method; label: string; hint: string }[] = [
 const speedFrom = (slider: number) => Math.round(5 * 10 ** (slider / 33))
 
 export function PathfindingPage() {
-  const { settings, change, presetField } = usePreset<MapConfig>({ size: 50, layout: 'rooms' as Layout, walls: 28, seed: 1 }, presets)
+  const { settings, change, presetField } = usePreset<MapConfig>({ size: 50, layout: 'rooms' as Layout, ...mapDefaults, seed: 1 }, presets)
   const [method, setMethod] = useState<Method>('astar')
   const [diagonal, setDiagonal] = useState(false)
   const [speed, setSpeed] = useState(50)
@@ -137,6 +142,15 @@ export function PathfindingPage() {
           </div>
           <div className="group">
             <Select {...presetField} />
+            <Segmented label="Map" value={settings.layout} onChange={(layout) => change({ layout })} options={layouts} />
+            {settings.layout === 'rooms' && (
+              <div className="pair">
+                <Slider label="Smallest room" min={3} max={15} value={settings.room} onChange={(room) => change({ room })} />
+                <Slider label="Door width" min={1} max={8} value={settings.door} onChange={(door) => change({ door })} />
+              </div>
+            )}
+            {settings.layout === 'maze' && <Slider label="Extra openings" min={0} max={40} value={settings.openings} onChange={(openings) => change({ openings })} format={(v) => `${v}%`} />}
+            {settings.layout === 'trap' && <Slider label="Trap size" min={10} max={90} step={5} value={settings.span} onChange={(span) => change({ span })} format={(v) => `${v}%`} />}
             {settings.layout === 'scatter' && <Slider label="Walls" min={0} max={45} value={settings.walls} onChange={(walls) => change({ walls })} format={(v) => `${v}%`} />}
             <Toggle label="Allow diagonal moves" checked={diagonal} onChange={setDiagonal} />
             {settings.layout !== 'trap' && <SeedField value={settings.seed} onChange={(seed) => change({ seed })} onRandom={shuffle} />}

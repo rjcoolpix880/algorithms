@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { goodSpot, Sight, SightMap } from './lineOfSight.ts'
-import { makeMap } from './pathfinding.ts'
+import { makeMap, mapDefaults } from './pathfinding.ts'
 
 const run = <T extends { finished: boolean; step(): void }>(sim: T, limit = 1e6) => {
   for (let i = 0; i < limit && !sim.finished; i++) sim.step()
@@ -25,7 +25,7 @@ test('sight: sees a whole empty grid, and nothing behind a wall', () => {
 })
 
 test('sight map: every open square is counted', () => {
-  const map = makeMap({ size: 50, layout: 'rooms', walls: 0, seed: 1 })
+  const map = makeMap({ ...mapDefaults, size: 50, layout: 'rooms', walls: 0, seed: 1 })
   const sim = run(new SightMap(map, 100))
   assert.ok(sim.open.every((i) => sim.counts[i] > 0))
   console.log('most', sim.most, 'of', sim.open.length)
@@ -33,7 +33,7 @@ test('sight map: every open square is counted', () => {
 
 test('good spot: is open, and sees nearly as much as the best spot', () => {
   for (const layout of ['rooms', 'scatter', 'trap'] as const) {
-    const map = makeMap({ size: 50, layout, walls: 6, seed: 2 })
+    const map = makeMap({ ...mapDefaults, size: 50, layout, walls: 6, seed: 2 })
     const spot = goodSpot(map)
     assert.ok(!map.walls[spot])
     const { counts, most } = run(new SightMap(map, 100))

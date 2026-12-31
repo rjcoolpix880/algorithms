@@ -84,7 +84,7 @@ export function SlimeMoldPage() {
           <div className="group">
             <Select {...presetField} />
             <Slider label="Walkers" min={50} max={4000} step={50} value={settings.walkers} onChange={(walkers) => change({ walkers })} format={(v) => v.toLocaleString('en-US')} />
-            <Slider label="Smell distance" min={1} max={25} value={settings.ahead} onChange={(ahead) => change({ ahead })} format={(v) => `${v} squares`} />
+            <Slider label="Smell distance" min={1} max={25} value={settings.ahead} onChange={(ahead) => change({ ahead })} format={(v) => (v === 1 ? '1 square' : `${v} squares`)} />
             <div className="pair">
               <Slider label="Smell angle" min={5} max={120} step={5} value={settings.spread} onChange={(spread) => change({ spread })} format={degrees} />
               <Slider label="Turn" min={5} max={120} step={5} value={settings.turn} onChange={(turn) => change({ turn })} format={degrees} />

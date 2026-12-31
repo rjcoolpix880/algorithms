@@ -15,6 +15,23 @@ export function insideShape(shape: Shape, x: number, y: number) {
   return x > 0.02 && x < 0.98 && y > 0.02 && y < 0.98
 }
 
+/** Picks points that keep well apart: try many spots, and keep the one furthest from the rest. */
+export function scatter(count: number, shape: Shape, random: () => number, margin = 0) {
+  const points: [number, number][] = []
+  while (points.length < count) {
+    let best: [number, number] = [0.5, 0.5]
+    let furthest = -1
+    for (let tries = 0; tries < 30; tries++) {
+      const [x, y] = [random(), random()]
+      if (![[x - margin, y], [x + margin, y], [x, y - margin], [x, y + margin]].every(([px, py]) => insideShape(shape, px, py))) continue
+      const nearest = Math.min(1, ...points.map(([px, py]) => Math.hypot(px - x, py - y)))
+      if (nearest > furthest) (furthest = nearest), (best = [x, y])
+    }
+    points.push(best)
+  }
+  return points
+}
+
 export const shuffled = <T>(items: T[], random: () => number) => {
   for (let i = items.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))

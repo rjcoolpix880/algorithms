@@ -20,7 +20,7 @@ export const info: AlgorithmInfo = {
   tryThis: [
     { title: 'Change the gap', text: 'A small gap makes tight, busy folds. A large one makes broad, lazy ones.' },
     { title: 'Fill the inside', text: 'Turn on fill. One simple loop still divides the space into just two parts, however folded it gets.' },
-    { title: 'Start with three', text: 'Pick Three loops. Each one grows until it meets the others, and they settle against each other like puzzle pieces.' },
+    { title: 'Start with several', text: 'Raise “How many”. Each loop grows until it meets the others, and they settle against each other like puzzle pieces.' },
   ],
   wikipedia: { title: 'Morphogenesis, or how living things get their shape', source: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Morphogenesis' },
   links: [
@@ -31,11 +31,13 @@ export const info: AlgorithmInfo = {
 }
 
 const presets: Preset<FoldingConfig>[] = [
-  { value: 'coral', label: 'Coral', settings: { gap: 5, growth: 2, smooth: 40, start: 'ring', shape: 'circle' } },
-  { value: 'tight', label: 'Tight folds', settings: { gap: 4, growth: 2, smooth: 40, start: 'ring', shape: 'square' } },
-  { value: 'three', label: 'Three loops', settings: { gap: 5, growth: 2, smooth: 40, start: 'rings', shape: 'square' } },
-  { value: 'thread', label: 'Loose thread', settings: { gap: 6, growth: 2, smooth: 50, start: 'line', shape: 'square' } },
-  { value: 'leaf', label: 'Leaf', settings: { gap: 4, growth: 2, smooth: 40, start: 'ring', shape: 'leaf' } },
+  { value: 'coral', label: 'Coral', settings: { gap: 5, growth: 2, smooth: 40, start: 'loops', count: 1, shape: 'circle' } },
+  { value: 'tight', label: 'Tight folds', settings: { gap: 4, growth: 2, smooth: 40, start: 'loops', count: 1, shape: 'square' } },
+  { value: 'three', label: 'Three loops', settings: { gap: 5, growth: 2, smooth: 40, start: 'loops', count: 3, shape: 'square' } },
+  { value: 'ten', label: 'Ten loops', settings: { gap: 4, growth: 2, smooth: 40, start: 'loops', count: 10, shape: 'square' } },
+  { value: 'waves', label: 'Stack of waves', settings: { gap: 4, growth: 2, smooth: 60, start: 'lines', count: 8, shape: 'circle' } },
+  { value: 'thread', label: 'Loose thread', settings: { gap: 6, growth: 2, smooth: 50, start: 'lines', count: 1, shape: 'square' } },
+  { value: 'leaf', label: 'Leaf', settings: { gap: 4, growth: 2, smooth: 40, start: 'loops', count: 1, shape: 'leaf' } },
 ]
 
 /** Everything the line surrounds: whatever can't be reached from outside. */
@@ -57,7 +59,7 @@ function surrounded(line: Uint8Array, size: number) {
 }
 
 export function DifferentialGrowthPage() {
-  const { settings, change, presetField } = usePreset<FoldingConfig>({ size: 100, gap: 5, growth: 2, smooth: 40, start: 'ring', shape: 'circle', seed: 1 }, presets)
+  const { settings, change, presetField } = usePreset<FoldingConfig>({ size: 100, gap: 5, growth: 2, smooth: 40, start: 'loops', count: 1, shape: 'circle', seed: 1 }, presets)
   const [speed, setSpeed] = useState(25)
   const [fill, setFill] = useState(false)
   const playback = useSimulation(() => new Folding(settings), [settings], speed)
@@ -99,7 +101,8 @@ export function DifferentialGrowthPage() {
               <Slider label="Growth" min={0.5} max={8} step={0.5} value={settings.growth} onChange={(growth) => change({ growth })} format={(v) => `${v.toFixed(1)}%`} />
               <Slider label="Smoothness" min={0} max={100} value={settings.smooth} onChange={(smooth) => change({ smooth })} format={(v) => `${v}%`} />
             </div>
-            <Segmented label="Start with" value={settings.start} onChange={(start) => change({ start })} options={[{ value: 'ring', label: 'One loop' }, { value: 'rings', label: 'Three loops' }, { value: 'line', label: 'A line' }]} />
+            <Segmented label="Start with" value={settings.start} onChange={(start) => change({ start })} options={[{ value: 'loops', label: 'Loops' }, { value: 'lines', label: 'Lines' }]} />
+            <Slider label="How many" min={1} max={20} value={settings.count} onChange={(count) => change({ count })} />
             <Segmented label="Stay inside" value={settings.shape} onChange={(shape) => change({ shape })} options={[{ value: 'square', label: 'Square' }, { value: 'circle', label: 'Circle' }, { value: 'leaf', label: 'Leaf' }]} />
           </div>
           <div className="group">

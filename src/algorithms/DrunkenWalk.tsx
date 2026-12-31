@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { DrunkenWalk, setChance, type Direction, type EdgeRule, type StartRule, type WalkConfig } from '../lib/drunkenWalk.ts'
 import { randomSeed } from '../lib/random.ts'
 import { AlgorithmPage, type AlgorithmInfo } from '../ui/AlgorithmPage.tsx'
@@ -72,12 +72,20 @@ export function DrunkenWalkPage() {
     [walk, frame, showVisits],
   )
 
+  // The last two directions set by hand stay put, so any mix can be dialed in one slider at a time.
+  const recent = useRef({ chances: settings.chances, order: [] as Direction[] })
+  const setDirection = (direction: Direction, value: number) => {
+    const held = recent.current.chances === settings.chances ? recent.current.order.filter((d) => d !== direction).slice(0, 2) : []
+    const chances = setChance(settings.chances, direction, value, held)
+    recent.current = { chances, order: [direction, ...held] }
+    change({ chances })
+  }
   const shuffle = () => change({ seed: randomSeed() })
   const wasted = walk.steps ? Math.round((walk.wasted / walk.steps) * 100) : 0
   const chanceSlider = (direction: Direction, label: string) => (
     <Slider
       label={label} icon={direction} min={0} max={100} value={settings.chances[direction]} format={percent}
-      onChange={(value) => change({ chances: setChance(settings.chances, direction, value) })}
+      onChange={(value) => setDirection(direction, value)}
     />
   )
 
@@ -111,7 +119,7 @@ export function DrunkenWalkPage() {
               {chanceSlider('left', 'Left')}
               {chanceSlider('right', 'Right')}
             </div>
-            <p className="hint">Always adds up to 100%.</p>
+            <p className="hint">Adds up to 100%. The last two you set stay put.</p>
           </div>
           <div className="group">
             <div className="pair">

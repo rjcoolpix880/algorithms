@@ -120,18 +120,18 @@ export function LineOfSightPage() {
           <div className="group">
             <Select {...presetField} />
             <Segmented label="Map" value={settings.layout} onChange={(layout) => change({ layout })} options={layouts} />
-            {settings.layout === 'rooms' && (
-              <div className="pair">
-                <Slider label="Smallest room" min={3} max={15} value={settings.room} onChange={(room) => change({ room })} />
-                <Slider label="Door width" min={1} max={8} value={settings.door} onChange={(door) => change({ door })} />
-              </div>
-            )}
-            {settings.layout === 'trap' && <Slider label="Wall size" min={10} max={90} step={5} value={settings.span} onChange={(span) => change({ span })} format={(v) => `${v}%`} />}
-            {settings.layout === 'scatter' && <Slider label="Blocks" min={0} max={30} value={settings.walls} onChange={(walls) => change({ walls })} format={(v) => `${v}%`} />}
-            <Slider label="How far" min={5} max={150} step={5} value={sight.reach} onChange={(reach) => look({ reach })} format={(v) => `${v} squares`} />
+            <div className="pair">
+              <Slider label="Smallest room" min={3} max={15} value={settings.room} onChange={(room) => change({ room })} off={settings.layout !== 'rooms'} />
+              <Slider label="Door width" min={1} max={8} value={settings.door} onChange={(door) => change({ door })} off={settings.layout !== 'rooms'} />
+              <Slider label="Blocks" min={0} max={30} value={settings.walls} onChange={(walls) => change({ walls })} format={(v) => `${v}%`} off={settings.layout !== 'scatter'} />
+              <Slider label="Wall size" min={10} max={90} step={5} value={settings.span} onChange={(span) => change({ span })} format={(v) => `${v}%`} off={settings.layout !== 'trap'} />
+            </div>
+            <div className="pair">
+              <Slider label="How far" min={5} max={150} step={5} value={sight.reach} onChange={(reach) => look({ reach })} format={(v) => `${v} squares`} />
+              {mode === 'one' && <Slider label="Lines" min={8} max={720} step={8} value={sight.rays} onChange={(rays) => look({ rays })} />}
+            </div>
             {mode === 'one' && (
               <>
-                <Slider label="Lines" min={8} max={720} step={8} value={sight.rays} onChange={(rays) => look({ rays })} />
                 <div className="pair">
                   <Slider label="View" min={20} max={360} step={10} value={sight.view} onChange={(view) => look({ view })} format={degrees} />
                   <Slider label="Facing" min={0} max={350} step={10} value={sight.facing} onChange={(facing) => look({ facing })} format={degrees} />

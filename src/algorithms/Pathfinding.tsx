@@ -139,20 +139,16 @@ export function PathfindingPage() {
               <Slider label="Speed" min={0} max={100} value={speed} onChange={setSpeed} format={(v) => `${speedFrom(v).toLocaleString('en-US')}/s`} />
               <GridSizeSlider value={settings.size} onChange={(size) => change({ size })} />
             </div>
-          </div>
-          <div className="group">
             <Select {...presetField} />
             <Segmented label="Map" value={settings.layout} onChange={(layout) => change({ layout })} options={layouts} />
-            {settings.layout === 'rooms' && (
-              <div className="pair">
-                <Slider label="Smallest room" min={3} max={15} value={settings.room} onChange={(room) => change({ room })} />
-                <Slider label="Door width" min={1} max={8} value={settings.door} onChange={(door) => change({ door })} />
-              </div>
-            )}
-            {settings.layout === 'maze' && <Slider label="Extra openings" min={0} max={40} value={settings.openings} onChange={(openings) => change({ openings })} format={(v) => `${v}%`} />}
-            {settings.layout === 'trap' && <Slider label="Trap size" min={10} max={90} step={5} value={settings.span} onChange={(span) => change({ span })} format={(v) => `${v}%`} />}
-            {settings.layout === 'scatter' && <Slider label="Walls" min={0} max={45} value={settings.walls} onChange={(walls) => change({ walls })} format={(v) => `${v}%`} />}
-            <Toggle label="Allow diagonal moves" checked={diagonal} onChange={setDiagonal} />
+            <div className="pair">
+              <Slider label="Smallest room" min={3} max={15} value={settings.room} onChange={(room) => change({ room })} off={settings.layout !== 'rooms'} />
+              <Slider label="Door width" min={1} max={8} value={settings.door} onChange={(door) => change({ door })} off={settings.layout !== 'rooms'} />
+              <Slider label="Walls" min={0} max={45} value={settings.walls} onChange={(walls) => change({ walls })} format={(v) => `${v}%`} off={settings.layout !== 'scatter'} />
+              <Slider label="Openings" min={0} max={40} value={settings.openings} onChange={(openings) => change({ openings })} format={(v) => `${v}%`} off={settings.layout !== 'maze'} />
+              <Slider label="Trap size" min={10} max={90} step={5} value={settings.span} onChange={(span) => change({ span })} format={(v) => `${v}%`} off={settings.layout !== 'trap'} />
+              <Toggle label="Diagonals" checked={diagonal} onChange={setDiagonal} />
+            </div>
             {settings.layout !== 'trap' && <SeedField value={settings.seed} onChange={(seed) => change({ seed })} onRandom={shuffle} />}
           </div>
         </>

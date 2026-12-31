@@ -95,7 +95,10 @@ export function CutoutsPage() {
             </div>
           </div>
           <div className="group">
-            <Segmented label="Held by" value={settings.held} onChange={(held) => change({ held })} options={[{ value: 'edges', label: 'All edges' }, { value: 'top', label: 'Top edge' }]} />
+            <div className="pair">
+              <Select label="Held by" value={settings.held} onChange={(held) => change({ held })} options={[{ value: 'edges', label: 'All edges' }, { value: 'top', label: 'Top edge' }]} />
+              <Slider label="Stop at" min={5} max={80} value={settings.amount} onChange={(amount) => change({ amount })} format={(v) => `${v}%`} />
+            </div>
             <SeedField value={settings.seed} onChange={(seed) => change({ seed })} onRandom={shuffle} />
           </div>
         </>

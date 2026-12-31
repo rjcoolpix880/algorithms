@@ -3,7 +3,7 @@ import { PerlinNoise } from '../lib/perlinNoise.ts'
 import { Stencil, type StencilConfig } from '../lib/stencil.ts'
 import { randomSeed } from '../lib/random.ts'
 import { AlgorithmPage, type AlgorithmInfo } from '../ui/AlgorithmPage.tsx'
-import { Button, GridSizeSlider, SeedField, Segmented, Select, Slider, Stat } from '../ui/controls.tsx'
+import { Button, GridSizeSlider, SeedField, Segmented, Select, Slider, Stat, TextInput } from '../ui/controls.tsx'
 import { PixelCanvas, type Painter } from '../ui/PixelCanvas.tsx'
 import { PlaybackBar, useSimulation } from '../ui/playback.tsx'
 import { usePreset, type Preset } from '../ui/usePreset.ts'
@@ -132,19 +132,15 @@ export function StencilBridgesPage() {
           <div className="group">
             <Select {...presetField} />
             <Segmented label="Cut out" value={source} onChange={(source) => change({ source })} options={[{ value: 'letters', label: 'Letters' }, { value: 'rings', label: 'Rings' }, { value: 'islands', label: 'Islands' }]} />
-            {source === 'letters' && (
-              <div className="field">
+            <div className="pair">
+              <div className={source === 'letters' ? 'field' : 'field off'}>
                 <label htmlFor="stencil-text">Text</label>
-                <input id="stencil-text" className="input" value={text} maxLength={5} spellCheck={false} onChange={(e) => change({ text: e.target.value })} />
+                <TextInput id="stencil-text" maxLength={5} value={text} onChange={(text) => change({ text })} />
               </div>
-            )}
-            {source === 'rings' && <Slider label="Rings" min={1} max={8} value={settings.rings} onChange={(rings) => change({ rings })} />}
-            {source === 'islands' && (
-              <div className="pair">
-                <Slider label="Spacing" min={4} max={30} value={settings.spacing} onChange={(spacing) => change({ spacing })} />
-                <Slider label="Cut away" min={20} max={80} value={settings.amount} onChange={(amount) => change({ amount })} format={(v) => `${v}%`} />
-              </div>
-            )}
+              <Slider label="Rings" min={1} max={8} value={settings.rings} onChange={(rings) => change({ rings })} off={source !== 'rings'} />
+              <Slider label="Spacing" min={4} max={30} value={settings.spacing} onChange={(spacing) => change({ spacing })} off={source !== 'islands'} />
+              <Slider label="Cut away" min={20} max={80} value={settings.amount} onChange={(amount) => change({ amount })} format={(v) => `${v}%`} off={source !== 'islands'} />
+            </div>
             {source === 'islands' && <SeedField value={seed} onChange={(seed) => change({ seed })} onRandom={shuffle} />}
             {drawn && <Button onClick={() => setEdits({ base, squares: new Map(), value: 1 })}>Clear my drawing</Button>}
           </div>
@@ -153,8 +149,11 @@ export function StencilBridgesPage() {
               <Slider label="Bridge width" min={1} max={8} value={settings.width} onChange={(width) => change({ width })} />
               <Slider label="Bridges each" min={1} max={6} value={settings.least} onChange={(least) => change({ least })} format={(v) => `${v}+`} />
             </div>
-            <Slider label="Weight limit" min={10} max={3000} step={10} value={settings.limit} onChange={(limit) => change({ limit })} format={(v) => v.toLocaleString('en-US')} hint="Most squares that can hang from each square of bridge width." />
-            <Slider label="Ignore crumbs" min={0} max={60} value={settings.crumbs} onChange={(crumbs) => change({ crumbs })} format={(v) => (v ? `under ${v} squares` : 'keep all')} />
+            <div className="pair">
+              <Slider label="Weight limit" min={10} max={3000} step={10} value={settings.limit} onChange={(limit) => change({ limit })} format={(v) => v.toLocaleString('en-US')} />
+              <Slider label="Ignore crumbs" min={0} max={60} value={settings.crumbs} onChange={(crumbs) => change({ crumbs })} />
+            </div>
+            <p className="hint">Weight limit: most squares that can hang from each square of bridge width. Pieces smaller than the crumb setting are ignored.</p>
           </div>
         </>
       }

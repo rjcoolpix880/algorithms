@@ -76,7 +76,7 @@ button, input, select { font: inherit; color: inherit; }
 .field { container-type: inline-size; }
 @container (max-width: 200px) { .field-row .was { display: none; } }
 .field.off { opacity: 0.4; }
-.field.off .slider { cursor: not-allowed; }
+.toggle .was { margin: 0 auto 0 8px; }
 input.changed { background: var(--accent); }
 label > .was, legend > .was { margin: 0 0 0 8px; }
 .hint { font-size: 13px; line-height: 18px; color: var(--gray-900); }
@@ -179,4 +179,4 @@ label > .was, legend > .was { margin: 0 0 0 8px; }
 .segmented:has([type='checkbox']) span { padding: 6px 0; font: 400 13px/20px var(--mono); }
 .segmented [type='checkbox']:checked + span { background: var(--gray-1000); color: #fff; }
 .compare .current { color: var(--gray-1000); font-weight: 600; }
-.rule { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; }
+.rule { display: grid; grid-template-columns: 44px auto 1fr; align-items: center; gap: 8px; font-family: var(--mono); font-size: 13px; }

@@ -47,6 +47,20 @@ test('directions follow their chances', () => {
   assert.ok(Math.abs(right / 20000 - 0.7) < 0.02)
 })
 
+test('any mix can be set one direction at a time, in any order', () => {
+  const mixes = [[25, 25, 25, 25], [0, 80, 10, 10], [100, 0, 0, 0], [7, 13, 33, 47]]
+  const orders = directions.flatMap((a) => directions.flatMap((b) => directions.flatMap((c) => directions.map((d) => [a, b, c, d])))).filter((o) => new Set(o).size === 4)
+  for (const from of mixes) for (const to of mixes) for (const order of orders) {
+    let chances = Object.fromEntries(directions.map((d, i) => [d, from[i]])) as WalkConfig['chances']
+    let held: typeof directions = []
+    for (const d of order) {
+      chances = setChance(chances, d, to[directions.indexOf(d)], held)
+      held = [d, ...held].slice(0, 2)
+    }
+    assert.deepEqual(directions.map((d) => chances[d]), to)
+  }
+})
+
 test('chances always total 100', () => {
   let chances = base.chances
   for (const [d, v] of [['up', 100], ['up', 40], ['left', 33], ['right', 0], ['down', 7]] as const) {

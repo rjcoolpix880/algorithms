@@ -1,9 +1,9 @@
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { eachOnLine } from '../lib/grid.ts'
-import { LSystem, type LSystemConfig } from '../lib/lSystem.ts'
+import { LSystem, type LSystemConfig, type Rule } from '../lib/lSystem.ts'
 import { randomSeed } from '../lib/random.ts'
 import { AlgorithmPage, type AlgorithmInfo } from '../ui/AlgorithmPage.tsx'
-import { GridSizeSlider, SeedField, Select, Slider, Stat, useBeforePreset } from '../ui/controls.tsx'
+import { GridSizeSlider, SeedField, Select, Slider, Stat, TextInput } from '../ui/controls.tsx'
 import { fillSquare, PixelCanvas, type Painter } from '../ui/PixelCanvas.tsx'
 import { PlaybackBar, useSimulation } from '../ui/playback.tsx'
 import { usePreset, type Preset } from '../ui/usePreset.ts'
@@ -30,31 +30,20 @@ export const info: AlgorithmInfo = {
   ],
 }
 
+/** There are always two rules, so either one can be filled in by hand. */
+const none: Rule = { symbol: '', becomes: '' }
 const presets: Preset<LSystemConfig>[] = [
   { value: 'fern', label: 'Fern', settings: { start: 'X', rules: [{ symbol: 'X', becomes: 'F+[[X]-X]-F[-FX]+X' }, { symbol: 'F', becomes: 'FF' }], rounds: 5, angle: 25 } },
-  { value: 'bush', label: 'Bush', settings: { start: 'F', rules: [{ symbol: 'F', becomes: 'FF+[+F-F-F]-[-F+F+F]' }], rounds: 3, angle: 22 } },
+  { value: 'bush', label: 'Bush', settings: { start: 'F', rules: [{ symbol: 'F', becomes: 'FF+[+F-F-F]-[-F+F+F]' }, none], rounds: 3, angle: 22 } },
   { value: 'dragon', label: 'Dragon curve', settings: { start: 'F', rules: [{ symbol: 'F', becomes: 'F+G' }, { symbol: 'G', becomes: 'F-G' }], rounds: 10, angle: 90 } },
   { value: 'hilbert', label: 'Space-filling line', settings: { start: 'A', rules: [{ symbol: 'A', becomes: '+BF-AFA-FB+' }, { symbol: 'B', becomes: '-AF+BFB+FA-' }], rounds: 4, angle: 90 } },
-  { value: 'snowflake', label: 'Snowflake', settings: { start: 'F++F++F', rules: [{ symbol: 'F', becomes: 'F-F++F-F' }], rounds: 3, angle: 60 } },
+  { value: 'snowflake', label: 'Snowflake', settings: { start: 'F++F++F', rules: [{ symbol: 'F', becomes: 'F-F++F-F' }, none], rounds: 3, angle: 60 } },
   { value: 'triangle', label: 'Triangles', settings: { start: 'F', rules: [{ symbol: 'F', becomes: 'G-F-G' }, { symbol: 'G', becomes: 'F+G+F' }], rounds: 4, angle: 60 } },
 ]
 const speedFrom = (slider: number) => Math.round(5 * 10 ** (slider / 30))
 const count = (n: number) => n.toLocaleString('en-US')
 
-function RuleField({ label, name, value, onChange }: { label: string; name: string; value: string; onChange: (value: string) => void }) {
-  const id = useId()
-  const before = useBeforePreset(value)
-  return (
-    <div className="rule">
-      <label htmlFor={id}>{label}</label>
-      <input
-        id={id} className={before ? 'input changed' : 'input'} title={before ? `Was ${before.value}` : undefined} value={value} spellCheck={false} autoCapitalize="characters" maxLength={60}
-        aria-label={name}
-        onChange={(e) => onChange(e.target.value.toUpperCase().replace(/[^A-Z+\-[\]]/g, ''))}
-      />
-    </div>
-  )
-}
+const onlySymbols = (text: string) => text.toUpperCase().replace(/[^A-Z+\-[\]]/g, '')
 
 export function LSystemPage() {
   const { settings, change, presetField } = usePreset<LSystemConfig>(
@@ -99,10 +88,20 @@ export function LSystemPage() {
             <Select {...presetField} />
             <fieldset className="field">
               <legend>Rules</legend>
-              <RuleField label="Start" name="Starting text" value={settings.start} onChange={(start) => change({ start })} />
-              {settings.rules.map((rule, n) => (
-                <RuleField key={rule.symbol} label={`${rule.symbol} →`} name={`${rule.symbol} becomes`} value={rule.becomes} onChange={(becomes) => change({ rules: settings.rules.map((r, i) => (i === n ? { ...r, becomes } : r)) })} />
-              ))}
+              <div className="rule">
+                <span>Start</span><span>→</span>
+                <TextInput aria-label="Starting text" maxLength={60} value={settings.start} onChange={(start) => change({ start: onlySymbols(start) })} />
+              </div>
+              {settings.rules.map((rule, n) => {
+                const edit = (part: Partial<Rule>) => change({ rules: settings.rules.map((r, i) => (i === n ? { ...r, ...part } : r)) })
+                return (
+                  <div className="rule" key={n}>
+                    <TextInput aria-label={`Rule ${n + 1} letter`} maxLength={1} value={rule.symbol} onChange={(symbol) => edit({ symbol: symbol.toUpperCase().replace(/[^A-Z]/g, '') })} />
+                    <span>→</span>
+                    <TextInput aria-label={`Rule ${n + 1} becomes`} maxLength={60} value={rule.becomes} onChange={(becomes) => edit({ becomes: onlySymbols(becomes) })} />
+                  </div>
+                )
+              })}
             </fieldset>
             <Slider label="Rounds" min={0} max={12} value={settings.rounds} onChange={(rounds) => change({ rounds })} />
             {sim.rounds < settings.rounds && <p className="hint" role="status">Stopped at round {sim.rounds}. The text gets too long after that.</p>}

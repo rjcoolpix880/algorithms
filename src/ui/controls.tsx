@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon.tsx'
-import { PRESET_PICKED } from './usePreset.ts'
+import { PRESET_PICKED, SETTING_CHANGED } from './usePreset.ts'
 
-/** Remembers a control's value from just before a preset was picked, until any control is used. */
-export function useBeforePreset<T>(value: T) {
+/** Remembers a control's value from just before a preset was picked, until a setting is changed by hand. */
+function useBeforePreset<T>(value: T) {
   const latest = useRef(value)
   const [before, setBefore] = useState<{ value: T } | null>(null)
   useEffect(() => { latest.current = value })
@@ -11,10 +11,10 @@ export function useBeforePreset<T>(value: T) {
     const remember = () => setBefore({ value: latest.current })
     const forget = () => setBefore(null)
     document.addEventListener(PRESET_PICKED, remember)
-    document.addEventListener('input', forget, true)
+    document.addEventListener(SETTING_CHANGED, forget)
     return () => {
       document.removeEventListener(PRESET_PICKED, remember)
-      document.removeEventListener('input', forget, true)
+      document.removeEventListener(SETTING_CHANGED, forget)
     }
   }, [])
   return before && JSON.stringify(before.value) !== JSON.stringify(value) ? before : null
@@ -32,7 +32,7 @@ type SliderProps = {
   icon?: IconName
   hint?: string
   format?: (value: number) => string
-  /** Has no effect with the other settings as they are. */
+  /** Dimmed, because it has no effect with the other settings as they are. */
   off?: boolean
 }
 
@@ -53,12 +53,23 @@ export function Slider({ label, value, onChange, min, max, step = 1, icon, hint,
         <output htmlFor={id}>{from && <Was>{format(from.value)}</Was>}<span className={from ? 'changed' : undefined}>{format(value)}</span></output>
       </div>
       <input
-        id={id} type="range" className="slider" style={fill} min={min} max={max} step={step} value={value} disabled={off}
+        id={id} type="range" className="slider" style={fill} min={min} max={max} step={step} value={value}
         aria-valuetext={format(value)} aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(e) => onChange(Number(e.target.value))}
       />
       {hint && <p className="hint" id={`${id}-hint`}>{hint}</p>}
     </div>
+  )
+}
+
+/** A short text box, tinted when a preset changes it. */
+export function TextInput({ value, onChange, ...rest }: { value: string; onChange: (value: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const from = useBeforePreset(value)
+  return (
+    <input
+      {...rest} className={from ? 'input changed' : 'input'} title={from ? `Was ${from.value || 'empty'}` : undefined}
+      value={value} spellCheck={false} onChange={(e) => onChange(e.target.value)}
+    />
   )
 }
 
@@ -128,9 +139,10 @@ export function CountPicker({ label, value, onChange }: { label: string; value: 
 }
 
 export function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  const from = useBeforePreset(checked)
   return (
     <label className="toggle">
-      {label}
+      {label}{from && <Was>{from.value ? 'On' : 'Off'}</Was>}
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span aria-hidden="true" />
     </label>

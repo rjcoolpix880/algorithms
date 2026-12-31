@@ -124,22 +124,38 @@ export class DrunkenWalk implements Simulation {
   }
 }
 
-/** Sets one direction's chance and rescales the rest so all four still total 100. */
-export function setChance(chances: Chances, changed: Direction, value: number): Chances {
+/**
+ * Sets one direction's chance and rescales the rest so all four still total 100.
+ * Directions in `held` stay put as long as there's room for them.
+ */
+export function setChance(chances: Chances, changed: Direction, value: number, held: Direction[] = []): Chances {
+  const result = { ...chances, [changed]: value }
   const others = directions.filter((d) => d !== changed)
+  const kept = others.filter((d) => held.includes(d))
+  const loose = others.filter((d) => !held.includes(d))
   const left = 100 - value
-  const before = others.reduce((sum, d) => sum + chances[d], 0)
-  const exact = others.map((d) => (before > 0 ? (chances[d] / before) * left : left / others.length))
+  const forLoose = left - kept.reduce((sum, d) => sum + chances[d], 0)
+  if (loose.length === 0) share(result, others, left)
+  else if (forLoose >= 0) share(result, loose, forLoose)
+  else {
+    share(result, loose, 0)
+    share(result, kept, left)
+  }
+  return result
+}
+
+/** Rescales some directions to a new total, in whole percents. */
+function share(chances: Chances, among: Direction[], total: number) {
+  const before = among.reduce((sum, d) => sum + chances[d], 0)
+  const exact = among.map((d) => (before > 0 ? (chances[d] / before) * total : total / among.length))
   const whole = exact.map(Math.floor)
   // Hand leftover percents to whoever lost the most to rounding down.
-  let spare = left - whole.reduce((a, b) => a + b, 0)
+  let spare = total - whole.reduce((a, b) => a + b, 0)
   const byLoss = exact.map((v, i) => [v - whole[i], i]).sort((a, b) => b[0] - a[0])
   for (const [, i] of byLoss) {
     if (spare <= 0) break
     whole[i]++
     spare--
   }
-  const result = { ...chances, [changed]: value }
-  others.forEach((d, i) => (result[d] = whole[i]))
-  return result
+  among.forEach((d, i) => (chances[d] = whole[i]))
 }

@@ -76,7 +76,7 @@ export function TextInput({ value, onChange, ...rest }: { value: string; onChang
 type Option<T extends string> = { value: T; label: string }
 
 export function Select<T extends string>({ label, value, options, onChange, note }: {
-  /** Shown on the right after a preset changes this. Without one, the old value is shown. */
+  /** Shown on the right after a preset changes this. Without one, the box is outlined instead. */
   note?: string; label: string; value: T; options: Option<T>[]; onChange: (value: T) => void
 }) {
   const id = useId()
@@ -84,11 +84,11 @@ export function Select<T extends string>({ label, value, options, onChange, note
   return (
     <div className="field">
       <div className="field-row">
-        <label htmlFor={id}>{label}{from && !note && <Was>{options.find((o) => o.value === from.value)?.label}</Was>}</label>
+        <label htmlFor={id}>{label}</label>
         {from && note && <span className="hint changed">{note}</span>}
       </div>
       <div className="select">
-        <select id={id} value={value} onChange={(e) => onChange(e.target.value as T)}>
+        <select id={id} className={from && !note ? 'picked' : undefined} value={value} onChange={(e) => onChange(e.target.value as T)}>
           {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
         <Icon name="chevron" />
@@ -104,12 +104,12 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   const from = useBeforePreset(value)
   return (
     <fieldset className="field">
-      <legend>{label}{from && <Was>{options.find((o) => o.value === from.value)?.label}</Was>}</legend>
+      <legend>{label}</legend>
       <div className="segmented">
         {options.map((o) => (
           <label key={o.value}>
             <input type="radio" name={name} checked={o.value === value} onChange={() => onChange(o.value)} />
-            <span>{o.label}</span>
+            <span className={from && o.value === value ? 'picked' : undefined}>{o.label}</span>
           </label>
         ))}
       </div>
@@ -122,7 +122,7 @@ export function CountPicker({ label, value, onChange }: { label: string; value: 
   const from = useBeforePreset(value)
   return (
     <fieldset className="field">
-      <legend>{label}{from && <Was>{from.value.join(' ') || 'none'}</Was>}</legend>
+      <legend>{label}</legend>
       <div className="segmented">
         {Array.from({ length: 9 }, (_, n) => (
           <label key={n}>
@@ -130,7 +130,8 @@ export function CountPicker({ label, value, onChange }: { label: string; value: 
               type="checkbox" checked={value.includes(n)}
               onChange={(e) => onChange(e.target.checked ? [...value, n].sort((a, b) => a - b) : value.filter((v) => v !== n))}
             />
-            <span>{n}</span>
+            {/* Outlined whether it was just turned on or just turned off. */}
+            <span className={from && from.value.includes(n) !== value.includes(n) ? 'picked' : undefined}>{n}</span>
           </label>
         ))}
       </div>
@@ -142,9 +143,9 @@ export function Toggle({ label, checked, onChange }: { label: string; checked: b
   const from = useBeforePreset(checked)
   return (
     <label className="toggle">
-      {label}{from && <Was>{from.value ? 'On' : 'Off'}</Was>}
+      {label}
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      <span aria-hidden="true" />
+      <span className={from ? 'picked' : undefined} aria-hidden="true" />
     </label>
   )
 }
